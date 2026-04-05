@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>稀有部落 - 周图统计表</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+<script>
+tailwind.config={theme:{extend:{colors:{primary:'#3b82f6',success:'#10b981',warning:'#f59e0b',danger:'#ef4444'}}}}
+</script>
+<style>
+.toast{position:fixed;top:16px;right:16px;z-index:9999;padding:12px 20px;border-radius:8px;color:#fff;transform:translateX(120%);transition:.3s}
+.toast.show{transform:translateX(0)}
+</style>
+</head>
+<body class="bg-gray-50">
+<div class="max-w-4xl mx-auto p-4">
+<h1 class="text-xl font-bold text-center mb-4">🏆 稀有部落 周图成绩统计表</h1>
+
+<div class="bg-white p-4 rounded shadow mb-4">
+<h2 class="font-bold mb-2">⚙️管理员设置</h2>
+<div class="grid grid-cols-2 gap-2">
+<input id="mapName" placeholder="地图名称" class="border rounded p-2">
+<input id="kingTime" placeholder="国服最快 例:1.23.29" class="border rounded p-2">
+<input type="date" id="startDate">
+<input type="date" id="endDate">
+</div>
+<button onclick="saveConfig()" class="mt-2 bg-blue-500 text-white px-3 py-1 rounded">保存配置</button>
+</div>
+
+<div class="bg-white p-4 rounded shadow mb-4">
+<h2 class="font-bold mb-2">📝队员提交成绩</h2>
+<div class="space-y-2">
+<input id="gameId" placeholder="填写游戏ID" class="w-full border rounded p-2">
+<input id="myTime" placeholder="成绩 例:1.25.36" class="w-full border rounded p-2">
+<input type="date" id="submitDate">
+<button onclick="addScore()" class="w-full bg-green-500 text-white py-2 rounded">提交我的成绩</button>
+</div>
+<p class="text-xs text-gray-500 mt-1">规则：成绩不能快于国服记录，格式严格 分.秒.毫秒</p>
+</div>
+
+<div class="bg-white p-4 rounded shadow">
+<h2 class="font-bold mb-2">🏁成绩排名（越快越靠前）</h2>
+<table class="w-full text-sm">
+<thead>
+<tr class="border-b">
+<th class="py-2">排名</th>
+<th class="py-2">游戏ID</th>
+<th class="py-2">成绩</th>
+<th class="py-2">日期</th>
+<th class="py-2">操作</th>
+</tr>
+</thead>
+<tbody id="listBody"></tbody>
+</table>
+</div>
+
+<div class="mt-4 text-center">
+<button onclick="exportCsv()" class="bg-gray-600 text-white px-3 py-1 rounded">导出全部成绩</button>
+</div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+let config=JSON.parse(localStorage.getItem('clubConfig'))||{};
+let scoreList=JSON.parse(localStorage.getItem('clubScore'))||[];
+function timeToMs(s){let arr=s.split('.').map(Number);return arr[0]*60000+arr[1]*1000+arr[2];}
+function saveConfig(){let map=document.getElementById('mapName').value.trim();let king=document.getElementById('kingTime').value.trim();let s=document.getElementById('startDate').value;let e=document.getElementById('endDate').value;if(!/^\d+\.\d{2}\.\d{2}$/.test(king))return tip('国服时间格式错误');config={map,king,start:s,end:e};localStorage.setItem('clubConfig',JSON.stringify(config));tip('配置保存成功','green');renderList();}
+function addScore(){let gid=document.getElementById('gameId').value.trim();let t=document.getElementById('myTime').value.trim();let d=document.getElementById('submitDate').value;if(!gid||!t||!d)return tip('必填项不能为空');if(!/^\d+\.\d{2}\.\d{2}$/.test(t))return tip('成绩格式错误');if(!config.king)return tip('管理员还没设置国服记录');if(timeToMs(t)<timeToMs(config.king))return tip('成绩比国服还快，禁止提交！');scoreList.push({id:Date.now(),gid,time:t,date:d,ms:timeToMs(t)});localStorage.setItem('clubScore',JSON.stringify(scoreList));tip('成绩提交成功','green');renderList();}
+function renderList(){scoreList.sort((a,b)=>a.ms-b.ms);let html='';scoreList.forEach((item,i)=>{html+=`<tr class="border-b"><td class="py-2 text-center">${i+1}</td><td class="py-2 text-center">${item.gid}</td><td class="py-2 text-center">${item.time}</td><td class="py-2 text-center">${item.date}</td><td class="py-2 text-center"><button onclick="delScore(${item.id})" class="text-red-500">删除</button></td></tr>`;});document.getElementById('listBody').innerHTML=html||'<tr><td colspan="5" class="text-center py-3">暂无成绩</td></tr>';}
+function delScore(id){scoreList=scoreList.filter(x=>x.id!==id);localStorage.setItem('clubScore',JSON.stringify(scoreList));renderList();tip('已删除');}
+function exportCsv(){let txt='游戏ID,成绩,日期\n';scoreList.forEach(x=>txt+=`${x.gid},${x.time},${x.date}\n`);let blob=new Blob([txt],{type:'text/csv'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='稀有部落周图成绩.csv';a.click();}
+function tip(msg,color='red'){let el=document.getElementById('toast');el.innerText=msg;el.className='toast show bg-'+color+'-500';setTimeout(()=>el.classList.remove('show'),2500);}
+renderList();
+</script>
+</body>
+</html>
